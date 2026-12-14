@@ -1,0 +1,12 @@
+# Konfigurasi rahasia
+config/database.php
+
+# File editor & sistem
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Upload & log
+uploads/
+*.log

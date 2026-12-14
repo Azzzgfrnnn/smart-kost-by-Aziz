@@ -10,5 +10,6 @@ include __DIR__ . '/../includes/header.php';
 
 <div class="d-flex flex-wrap gap-2">
     <a href="kamar/index.php" class="btn btn-primary">Kelola Kamar</a>
+    <a href="penghuni/index.php" class="btn btn-primary">Kelola Penghuni</a>
 </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

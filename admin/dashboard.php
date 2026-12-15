@@ -14,8 +14,8 @@ $kamar = $pdo->query(
 
 // Pemasukan bulan ini (yang sudah lunas dan dibayar di bulan ini)
 $stmt = $pdo->prepare(
-    "SELECT COALESCE(SUM(amount), 0) FROM payments
-     WHERE status = 'lunas' AND paid_date >= ? AND paid_date <= ?"
+    "SELECT COALESCE(SUM(amount), 0) FROM payment_installments
+     WHERE paid_date >= ? AND paid_date <= ?"
 );
 $stmt->execute([date('Y-m-01'), date('Y-m-t')]);
 $pemasukan = $stmt->fetchColumn();
@@ -26,7 +26,7 @@ $pengaduan_baru = $pdo->query("SELECT COUNT(*) FROM complaints WHERE status = 'b
 
 // Daftar penunggak
 $penunggak = $pdo->query(
-    "SELECT p.*, t.name, t.phone, t.is_active, r.room_number
+    "SELECT p.*, " . SQL_TERBAYAR . " AS terbayar, t.name, t.phone, t.is_active, r.room_number
      FROM payments p
      JOIN tenants t ON t.id = p.tenant_id
      JOIN rooms r ON r.id = t.room_id
@@ -36,7 +36,7 @@ $penunggak = $pdo->query(
 
 $total_tunggakan = 0;
 foreach ($penunggak as $p) {
-    $total_tunggakan += $p['amount'];
+    $total_tunggakan += $p['amount'] - $p['terbayar'];
 }
 
 $hari_ini = new DateTime('today');
@@ -115,7 +115,11 @@ include __DIR__ . '/../includes/header.php';
                     <td><?= e($p['room_number']) ?></td>
                     <td><?= e($p['phone']) ?></td>
                     <td><?= e(nama_periode($p['period'])) ?></td>
-                    <td><?= rupiah($p['amount']) ?></td>
+                    <td><?= rupiah($p['amount'] - $p['terbayar']) ?>
+                        <?php if ($p['terbayar'] > 0): ?>
+                            <div class="text-muted small">dari <?= rupiah($p['amount']) ?></div>
+                        <?php endif; ?>
+                    </td>
                     <td><span class="badge bg-danger"><?= (int)$telat ?> hari</span></td>
                 </tr>
             <?php endforeach; ?>

@@ -73,3 +73,6 @@ function status_pengaduan_badge($status) {
     $map = ['baru' => 'primary', 'proses' => 'warning text-dark', 'selesai' => 'success'];
     return '<span class="badge bg-' . ($map[$status] ?? 'secondary') . '">' . e(ucfirst($status)) . '</span>';
 }
+
+// Potongan SQL: untuk total cicilan yang sudah masuk untuk tagihan (alias tabel harus 'p')
+const SQL_TERBAYAR = '(SELECT COALESCE(SUM(i.amount), 0) FROM payment_installments i WHERE i.payment_id = p.id)';

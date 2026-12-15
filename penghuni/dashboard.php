@@ -5,7 +5,7 @@ require_role('penghuni');
 update_status_nunggak($pdo);
 
 $stmt = $pdo->prepare(
-    "SELECT COUNT(*) AS jml, COALESCE(SUM(p.amount), 0) AS total
+    "SELECT COUNT(*) AS jml, COALESCE(SUM(p.amount - " . SQL_TERBAYAR . "), 0) AS total
      FROM payments p
      JOIN tenants t ON t.id = p.tenant_id
      WHERE t.user_id = ? AND p.status = 'nunggak'"

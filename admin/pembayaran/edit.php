@@ -5,7 +5,7 @@ require_role('admin');
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
 $stmt = $pdo->prepare(
-    'SELECT p.*, t.name, r.room_number
+    'SELECT p.*, ' . SQL_TERBAYAR . ' AS terbayar, t.name, r.room_number
      FROM payments p
      JOIN tenants t ON t.id = p.tenant_id
      JOIN rooms r ON r.id = t.room_id
@@ -30,6 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($amount === '' || !is_numeric($amount) || $amount <= 0) {
         $errors[] = 'Nominal harus berupa angka lebih dari 0.';
+    } elseif ($pay['terbayar'] > 0 && $amount <= $pay['terbayar']) {
+        $errors[] = 'Nominal harus lebih besar dari yang sudah dibayar (' . rupiah($pay['terbayar']) . '). '
+                  . 'Kalau sisanya sudah dibayar, catat lewat tombol Bayar.';
     }
     $d = DateTime::createFromFormat('Y-m-d', $due_date);
     if (!$d || $d->format('Y-m-d') !== $due_date) {
@@ -38,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         $status_baru = ($due_date < date('Y-m-d')) ? 'nunggak' : 'belum';
-        $pdo->prepare('UPDATE payments SET amount = ?, due_date = ?, status = ? WHERE id = ? AND status <> \'lunas\'')
+        $pdo->prepare("UPDATE payments SET amount = ?, due_date = ?, status = ? WHERE id = ? AND status <> 'lunas'")
             ->execute([$amount, $due_date, $status_baru, $id]);
         flash_set('success', 'Tagihan berhasil diperbarui.');
         header('Location: index.php');
@@ -67,6 +70,9 @@ include __DIR__ . '/../../includes/header.php';
                 <label class="form-label">Periode</label>
                 <input type="text" class="form-control" value="<?= e(nama_periode($pay['period'])) ?>" disabled>
             </div>
+            <?php if ($pay['terbayar'] > 0): ?>
+                <div class="alert alert-info">Sudah dibayar <?= rupiah($pay['terbayar']) ?>.</div>
+            <?php endif; ?>
             <div class="mb-3">
                 <label class="form-label">Nominal (Rp)</label>
                 <input type="number" name="amount" class="form-control" min="1" value="<?= e($amount) ?>" required>
@@ -76,7 +82,7 @@ include __DIR__ . '/../../includes/header.php';
                 <input type="date" name="due_date" class="form-control" value="<?= e($due_date) ?>" required>
             </div>
             <button class="btn btn-primary">Update</button>
-            <a href="index.php?period=<?= e($pay['period']) ?>" class="btn btn-secondary">Batal</a>
+            <a href="index.php" class="btn btn-secondary">Batal</a>
         </form>
     </div>
 </div>

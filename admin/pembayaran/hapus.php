@@ -9,14 +9,17 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $id = (int)($_POST['id'] ?? 0);
 
-// Tagihan yang sudah lunas tidak boleh dihapus (arsip pemasukan)
-$stmt = $pdo->prepare("DELETE FROM payments WHERE id = ? AND status <> 'lunas'");
+$stmt = $pdo->prepare(
+    "DELETE FROM payments
+     WHERE id = ? AND status <> 'lunas'
+       AND NOT EXISTS (SELECT 1 FROM payment_installments i WHERE i.payment_id = payments.id)"
+);
 $stmt->execute([$id]);
 
 if ($stmt->rowCount()) {
     flash_set('success', 'Tagihan berhasil dihapus.');
 } else {
-    flash_set('danger', 'Tagihan tidak ditemukan atau sudah lunas (tidak bisa dihapus).');
+    flash_set('danger', 'Tagihan tidak bisa dihapus (sudah lunas, sudah ada pembayaran masuk, atau tidak ditemukan).');
 }
 
 header('Location: index.php');

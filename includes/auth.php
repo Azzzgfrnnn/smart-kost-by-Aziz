@@ -36,3 +36,35 @@ function flash_show() {
         echo '<div class="alert alert-' . e($f['type']) . '">' . e($f['msg']) . '</div>';
     }
 }
+
+// ---- Fungsi pembayaran ----
+
+// Tagihan yang lewat jatuh tempo dan belum dibayar otomatis jadi 'nunggak'
+function update_status_nunggak($pdo) {
+    $pdo->prepare("UPDATE payments SET status = 'nunggak' WHERE status = 'belum' AND due_date < ?")
+        ->execute([date('Y-m-d')]);
+}
+
+function rupiah($angka) {
+    return 'Rp ' . number_format((float)$angka, 0, ',', '.');
+}
+
+function nama_periode($period) {
+    $bulan = ['01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
+              '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
+              '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'];
+    [$y, $m] = explode('-', $period);
+    return ($bulan[$m] ?? $m) . ' ' . $y;
+}
+
+// Jatuh tempo = tanggal masuk penghuni, di bulan tagihan
+function hitung_due_date($period, $entry_date) {
+    $hari = (int)date('d', strtotime($entry_date));
+    $maks = (int)date('t', strtotime($period . '-01'));
+    return sprintf('%s-%02d', $period, min($hari, $maks));
+}
+
+function status_badge($status) {
+    $map = ['lunas' => 'success', 'belum' => 'warning text-dark', 'nunggak' => 'danger'];
+    return '<span class="badge bg-' . ($map[$status] ?? 'secondary') . '">' . e(ucfirst($status)) . '</span>';
+}

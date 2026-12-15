@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->beginTransaction();
 
             // Kunci baris kamar supaya tidak dobel diambil
-            $cek = $pdo->prepare('SELECT status FROM rooms WHERE id = ? FOR UPDATE');
+            $cek = $pdo->prepare('SELECT status, price FROM rooms WHERE id = ? FOR UPDATE');
             $cek->execute([$room_id]);
             $room = $cek->fetch();
             if (!$room || $room['status'] !== 'kosong') {
@@ -65,11 +65,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->prepare('INSERT INTO tenants (user_id, room_id, name, phone, entry_date) VALUES (?, ?, ?, ?, ?)')
                 ->execute([$user_id, $room_id, $name, $phone, $entry_date]);
+            $tenant_id = $pdo->lastInsertId();
 
             $pdo->prepare("UPDATE rooms SET status = 'terisi' WHERE id = ?")->execute([$room_id]);
 
+            // Tagihan bulan pertama (jatuh tempo 7 hari setelah tanggal masuk)
+            $pdo->prepare('INSERT INTO payments (tenant_id, period, amount, due_date) VALUES (?, ?, ?, ?)')
+                ->execute([
+                    $tenant_id,
+                    date('Y-m', strtotime($entry_date)),
+                    $room['price'],
+                    date('Y-m-d', strtotime($entry_date . ' +7 days')),
+                ]);
+
             $pdo->commit();
-            flash_set('success', 'Penghuni ' . $name . ' berhasil ditambahkan.');
+            flash_set('success', 'Penghuni ' . $name . ' berhasil ditambahkan, tagihan bulan pertama sudah dibuat.');
             header('Location: index.php');
             exit;
         } catch (Throwable $ex) {
@@ -113,7 +123,7 @@ include __DIR__ . '/../../includes/header.php';
                     <option value="">-- Pilih kamar --</option>
                     <?php foreach ($rooms as $r): ?>
                         <option value="<?= (int)$r['id'] ?>" <?= $room_id == $r['id'] ? 'selected' : '' ?>>
-                            <?= e($r['room_number']) ?> - <?= e($r['type']) ?> (Rp <?= number_format($r['price'], 0, ',', '.') ?>)
+                            <?= e($r['room_number']) ?> - <?= e($r['type']) ?> (<?= rupiah($r['price']) ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>

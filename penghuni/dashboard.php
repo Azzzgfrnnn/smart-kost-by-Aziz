@@ -28,5 +28,6 @@ include __DIR__ . '/../includes/header.php';
 
 <div class="d-flex flex-wrap gap-2">
     <a href="tagihan.php" class="btn btn-primary">Lihat Tagihan</a>
+    <a href="pengaduan.php" class="btn btn-primary">Pengaduan</a>
 </div>
 <?php include __DIR__ . '/../includes/footer.php'; ?>

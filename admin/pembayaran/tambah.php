@@ -3,7 +3,7 @@ require_once __DIR__ . '/../../includes/auth.php';
 require_role('admin');
 
 $tenants = $pdo->query(
-    'SELECT t.id, t.name, r.room_number, r.price
+    'SELECT t.id, t.name, t.entry_date, r.room_number, r.price
      FROM tenants t
      JOIN rooms r ON r.id = t.room_id
      WHERE t.is_active = 1
@@ -75,8 +75,8 @@ include __DIR__ . '/../../includes/header.php';
                 <select name="tenant_id" id="tenant" class="form-select" required>
                     <option value="">-- Pilih penghuni --</option>
                     <?php foreach ($tenants as $t): ?>
-                        <option value="<?= (int)$t['id'] ?>" data-price="<?= e($t['price']) ?>"
-                            <?= $tenant_id == $t['id'] ? 'selected' : '' ?>>
+                        <option value="<?= (int)$t['id'] ?>" data-price="<?= e($t['price']) ?>" data-entry="<?= e($t['entry_date']) ?>"
+                        <?= $tenant_id == $t['id'] ? 'selected' : '' ?>>
                             <?= e($t['name']) ?> (Kamar <?= e($t['room_number']) ?>)
                         </option>
                     <?php endforeach; ?>
@@ -84,16 +84,16 @@ include __DIR__ . '/../../includes/header.php';
             </div>
             <div class="mb-3">
                 <label class="form-label">Periode (bulan tagihan)</label>
-                <input type="month" name="period" class="form-control" value="<?= e($period) ?>" required>
+                <input type="month" name="period" id="period" class="form-control" value="<?= e($period) ?>" required>            
             </div>
             <div class="mb-3">
                 <label class="form-label">Nominal (Rp)</label>
                 <input type="number" name="amount" id="amount" class="form-control" min="1" value="<?= e($amount) ?>" required>
-                <div class="form-text">Terisi otomatis sesuai harga kamar, boleh diubah.</div>
+                <div class="form-text">Terisi otomatis sesuai harga kamar, boleh diubah. </div>
             </div>
             <div class="mb-3">
                 <label class="form-label">Jatuh Tempo</label>
-                <input type="date" name="due_date" class="form-control" value="<?= e($due_date) ?>" required>
+                <input type="date" name="due_date" id="due_date" class="form-control" value="<?= e($due_date) ?>" required>            
             </div>
             <button class="btn btn-primary">Simpan</button>
             <a href="index.php" class="btn btn-secondary">Batal</a>
@@ -101,10 +101,25 @@ include __DIR__ . '/../../includes/header.php';
     </div>
 </div>
 <script>
-document.getElementById('tenant').addEventListener('change', function () {
-    var harga = this.options[this.selectedIndex].getAttribute('data-price');
-    if (harga) { document.getElementById('amount').value = Math.round(harga); }
-});
+var tenant = document.getElementById('tenant');
+var period = document.getElementById('period');
+var amount = document.getElementById('amount');
+var due    = document.getElementById('due_date');
+
+function isiOtomatis() {
+    var opt   = tenant.options[tenant.selectedIndex];
+    var harga = opt.getAttribute('data-price');
+    var masuk = opt.getAttribute('data-entry');
+    if (harga) { amount.value = Math.round(harga); }
+    if (masuk && period.value) {
+        var p    = period.value.split('-');
+        var hari = parseInt(masuk.split('-')[2], 10);
+        var maks = new Date(p[0], p[1], 0).getDate();
+        due.value = p[0] + '-' + p[1] + '-' + String(Math.min(hari, maks)).padStart(2, '0');
+    }
+}
+tenant.addEventListener('change', isiOtomatis);
+period.addEventListener('change', isiOtomatis);
 </script>
 <?php endif; ?>
 <?php include __DIR__ . '/../../includes/footer.php'; ?>

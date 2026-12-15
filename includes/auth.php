@@ -68,3 +68,8 @@ function status_badge($status) {
     $map = ['lunas' => 'success', 'belum' => 'warning text-dark', 'nunggak' => 'danger'];
     return '<span class="badge bg-' . ($map[$status] ?? 'secondary') . '">' . e(ucfirst($status)) . '</span>';
 }
+
+function status_pengaduan_badge($status) {
+    $map = ['baru' => 'primary', 'proses' => 'warning text-dark', 'selesai' => 'success'];
+    return '<span class="badge bg-' . ($map[$status] ?? 'secondary') . '">' . e(ucfirst($status)) . '</span>';
+}

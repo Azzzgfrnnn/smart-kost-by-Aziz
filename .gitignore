@@ -1,5 +1,6 @@
 # Konfigurasi rahasia
 config/database.php
+config/config.php
 
 # File editor & sistem
 .vscode/

@@ -16,8 +16,8 @@ Tugas UAS Pemrograman Web.
 
 **Otomatisasi**
 - Status kamar berubah saat penghuni masuk atau keluar
-- Tagihan bulan pertama dibuat saat penghuni didaftarkan, tagihan bulanan bisa dibuat massal
-- Tagihan lewat jatuh tempo otomatis berstatus nunggak
+- Tagihan bulan pertama dibuat saat penghuni didaftarkan, tagihan bulanan bisa dibuat secara keseluruhan
+- Tagihan lewat jatuh tempo otomatis berstatus "nunggak"
 
 ## Teknologi
 PHP 8 (PDO), MySQL, Bootstrap 5, Laragon, Git & GitHub

@@ -4,15 +4,15 @@ require_role('admin');
 
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
-$stmt = $pdo->prepare(
+$rows = $db->sql(
     'SELECT p.*, ' . SQL_TERBAYAR . ' AS terbayar, t.name, r.room_number
      FROM payments p
      JOIN tenants t ON t.id = p.tenant_id
      JOIN rooms r ON r.id = t.room_id
-     WHERE p.id = ?'
+     WHERE p.id = ?',
+    [$id]
 );
-$stmt->execute([$id]);
-$pay = $stmt->fetch();
+$pay = $rows[0] ?? null;
 
 if (!$pay || $pay['status'] === 'lunas') {
     flash_set('danger', 'Tagihan tidak ditemukan atau sudah lunas (tidak bisa diedit).');
@@ -41,11 +41,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         $status_baru = ($due_date < date('Y-m-d')) ? 'nunggak' : 'belum';
-        $pdo->prepare("UPDATE payments SET amount = ?, due_date = ?, status = ? WHERE id = ? AND status <> 'lunas'")
-            ->execute([$amount, $due_date, $status_baru, $id]);
-        flash_set('success', 'Tagihan berhasil diperbarui.');
-        header('Location: index.php');
-        exit;
+        $ok = $db->save('payments', [
+            'amount'   => $amount,
+            'due_date' => $due_date,
+            'status'   => $status_baru,
+        ], ['id' => $id]);
+        if ($ok) {
+            flash_set('success', 'Tagihan berhasil diperbarui.');
+            header('Location: index.php');
+            exit;
+        }
+        $errors[] = 'Gagal memperbarui tagihan.';
     }
 }
 

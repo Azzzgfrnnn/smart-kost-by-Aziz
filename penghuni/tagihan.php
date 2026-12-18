@@ -2,17 +2,16 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_role('penghuni');
 
-update_status_nunggak($pdo);
+update_status_nunggak($db);
 
-$stmt = $pdo->prepare(
+$payments = $db->sql(
     'SELECT p.*, ' . SQL_TERBAYAR . ' AS terbayar
      FROM payments p
      JOIN tenants t ON t.id = p.tenant_id
      WHERE t.user_id = ?
-     ORDER BY p.period DESC'
+     ORDER BY p.period DESC',
+    [$_SESSION['user_id']]
 );
-$stmt->execute([$_SESSION['user_id']]);
-$payments = $stmt->fetchAll();
 
 $judul = 'Tagihan Saya';
 include __DIR__ . '/../includes/header.php';

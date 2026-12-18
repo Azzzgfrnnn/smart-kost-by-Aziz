@@ -40,9 +40,8 @@ function flash_show() {
 // ---- Fungsi pembayaran ----
 
 // Tagihan yang lewat jatuh tempo dan belum dibayar otomatis jadi 'nunggak'
-function update_status_nunggak($pdo) {
-    $pdo->prepare("UPDATE payments SET status = 'nunggak' WHERE status = 'belum' AND due_date < ?")
-        ->execute([date('Y-m-d')]);
+function update_status_nunggak($db) {
+    $db->sql("UPDATE payments SET status = 'nunggak' WHERE status = 'belum' AND due_date < ?", [date('Y-m-d')]);
 }
 
 function rupiah($angka) {

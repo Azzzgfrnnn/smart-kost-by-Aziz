@@ -2,13 +2,13 @@
 require_once __DIR__ . '/../../includes/auth.php';
 require_role('admin');
 
-$tenants = $pdo->query(
+$tenants = $db->sql(
     'SELECT t.id, t.name, t.entry_date, r.room_number, r.price
      FROM tenants t
      JOIN rooms r ON r.id = t.room_id
      WHERE t.is_active = 1
      ORDER BY t.name'
-)->fetchAll();
+);
 
 $errors = [];
 $tenant_id = 0;
@@ -22,9 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $amount    = trim($_POST['amount'] ?? '');
     $due_date  = trim($_POST['due_date'] ?? '');
 
-    $cek = $pdo->prepare('SELECT id FROM tenants WHERE id = ? AND is_active = 1');
-    $cek->execute([$tenant_id]);
-    if (!$cek->fetch()) {
+    if ($db->countWhere('tenants', ['id' => $tenant_id, 'is_active' => 1]) === 0) {
         $errors[] = 'Penghuni aktif wajib dipilih.';
     }
     if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $period)) {
@@ -38,20 +36,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Tanggal jatuh tempo tidak valid.';
     }
 
-    if (!$errors) {
-        $cek = $pdo->prepare('SELECT id FROM payments WHERE tenant_id = ? AND period = ?');
-        $cek->execute([$tenant_id, $period]);
-        if ($cek->fetch()) {
-            $errors[] = 'Penghuni ini sudah punya tagihan untuk periode tersebut.';
-        }
+    if (!$errors && $db->countWhere('payments', ['tenant_id' => $tenant_id, 'period' => $period]) > 0) {
+        $errors[] = 'Penghuni ini sudah punya tagihan untuk periode tersebut.';
     }
 
     if (!$errors) {
-        $pdo->prepare('INSERT INTO payments (tenant_id, period, amount, due_date) VALUES (?, ?, ?, ?)')
-            ->execute([$tenant_id, $period, $amount, $due_date]);
-        flash_set('success', 'Tagihan berhasil ditambahkan.');
-        header('Location: index.php');
-        exit;
+        $ok = $db->insert('payments', [
+            'tenant_id' => $tenant_id,
+            'period'    => $period,
+            'amount'    => $amount,
+            'due_date'  => $due_date,
+        ]);
+        if ($ok) {
+            flash_set('success', 'Tagihan berhasil ditambahkan.');
+            header('Location: index.php');
+            exit;
+        }
+        $errors[] = 'Gagal menyimpan tagihan.';
     }
 }
 

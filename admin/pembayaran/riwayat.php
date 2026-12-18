@@ -4,15 +4,15 @@ require_role('admin');
 
 $id = (int)($_GET['id'] ?? 0);
 
-$stmt = $pdo->prepare(
+$rows = $db->sql(
     'SELECT p.*, ' . SQL_TERBAYAR . ' AS terbayar, t.name, r.room_number
      FROM payments p
      JOIN tenants t ON t.id = p.tenant_id
      JOIN rooms r ON r.id = t.room_id
-     WHERE p.id = ?'
+     WHERE p.id = ?',
+    [$id]
 );
-$stmt->execute([$id]);
-$pay = $stmt->fetch();
+$pay = $rows[0] ?? null;
 
 if (!$pay) {
     flash_set('danger', 'Tagihan tidak ditemukan.');
@@ -20,9 +20,7 @@ if (!$pay) {
     exit;
 }
 
-$list = $pdo->prepare('SELECT * FROM payment_installments WHERE payment_id = ? ORDER BY paid_date, id');
-$list->execute([$id]);
-$cicilan = $list->fetchAll();
+$cicilan = $db->sql('SELECT * FROM payment_installments WHERE payment_id = ? ORDER BY paid_date, id', [$id]);
 
 $sisa = $pay['amount'] - $pay['terbayar'];
 

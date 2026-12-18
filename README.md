@@ -3,7 +3,7 @@
 Sistem informasi manajemen kost berbasis web (PHP Native + MySQL).
 Tugas UAS Pemrograman Web.
 
-**Demo:** [isi link hosting]
+**Demo:** [kostpintar.ifree.page]
 
 ## Fitur
 **Admin**
@@ -28,7 +28,7 @@ PHP 8 (PDO), MySQL, Bootstrap 5, Laragon, Git & GitHub
 3. Salin `config/config.example.php` menjadi `config/config.php`, lalu sesuaikan kredensial database dan `BASE_URL`.
 4. Buka `http://localhost/kost-pintar`.
 
-Akun bawaan hasil import: `admin@kost.test` / `admin123` (segera ganti kalau dipakai di server).
+Akun bawaan hasil import: `admin@kost.test` / `admin123`.
 
 ## Struktur Folder
 - `admin/` halaman pengelola (kamar, penghuni, pembayaran, pengaduan, dashboard)

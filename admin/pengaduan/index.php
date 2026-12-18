@@ -17,9 +17,7 @@ if (in_array($status, ['baru', 'proses', 'selesai'], true)) {
 }
 $sql .= ' ORDER BY FIELD(c.status, "baru", "proses", "selesai"), c.created_at DESC';
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$complaints = $stmt->fetchAll();
+$complaints = $db->sql($sql, $params);
 
 $judul = 'Data Pengaduan';
 include __DIR__ . '/../../includes/header.php';

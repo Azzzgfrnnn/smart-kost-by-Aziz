@@ -22,20 +22,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Harga harus berupa angka lebih dari 0.';
     }
 
-    if (!$errors) {
-        $cek = $pdo->prepare('SELECT id FROM rooms WHERE room_number = ?');
-        $cek->execute([$room_number]);
-        if ($cek->fetch()) {
-            $errors[] = 'Nomor kamar sudah dipakai.';
-        }
+    if (!$errors && $db->countWhere('rooms', ['room_number' => $room_number]) > 0) {
+        $errors[] = 'Nomor kamar sudah dipakai.';
     }
 
     if (!$errors) {
-        $stmt = $pdo->prepare('INSERT INTO rooms (room_number, type, price) VALUES (?, ?, ?)');
-        $stmt->execute([$room_number, $type, $price]);
-        flash_set('success', 'Kamar ' . $room_number . ' berhasil ditambahkan.');
-        header('Location: index.php');
-        exit;
+        $ok = $db->insert('rooms', [
+            'room_number' => $room_number,
+            'type'        => $type,
+            'price'       => $price,
+        ]);
+        if ($ok) {
+            flash_set('success', 'Kamar ' . $room_number . ' berhasil ditambahkan.');
+            header('Location: index.php');
+            exit;
+        }
+        $errors[] = 'Gagal menyimpan data kamar.';
     }
 }
 

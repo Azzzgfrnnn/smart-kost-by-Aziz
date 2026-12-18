@@ -10,25 +10,24 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $id = (int)($_POST['id'] ?? 0);
 
 try {
-    $pdo->beginTransaction();
+    $db->begin();
 
-    $stmt = $pdo->prepare('SELECT user_id FROM tenants WHERE id = ? AND is_active = 0 FOR UPDATE');
-    $stmt->execute([$id]);
-    $t = $stmt->fetch();
+    $rows = $db->sql('SELECT user_id FROM tenants WHERE id = ? AND is_active = 0 FOR UPDATE', [$id]);
+    $t = $rows[0] ?? null;
     if (!$t) {
         throw new Exception('Hanya penghuni yang sudah keluar yang bisa dihapus.');
     }
 
-    $pdo->prepare('DELETE FROM tenants WHERE id = ?')->execute([$id]);
+    $db->del('tenants', ['id' => $id]);
     if ($t['user_id']) {
-        $pdo->prepare("DELETE FROM users WHERE id = ? AND role = 'penghuni'")->execute([$t['user_id']]);
+        $db->del('users', ['id' => $t['user_id'], 'role' => 'penghuni']);
     }
 
-    $pdo->commit();
+    $db->commit();
     flash_set('success', 'Data penghuni berhasil dihapus.');
 } catch (Throwable $ex) {
-    if ($pdo->inTransaction()) {
-        $pdo->rollBack();
+    if ($db->inTransaction()) {
+        $db->rollBack();
     }
     flash_set('danger', ($ex instanceof PDOException) ? 'Terjadi kesalahan database.' : $ex->getMessage());
 }

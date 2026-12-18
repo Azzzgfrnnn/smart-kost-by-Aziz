@@ -15,18 +15,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($email === '' || $password === '') {
         $error = 'Email dan password wajib diisi.';
     } else {
-        $stmt = $pdo->prepare('SELECT * FROM users WHERE email = ?');
-        $stmt->execute([$email]);
-        $user = $stmt->fetch();
+            $user = $db->get('users', ['email' => $email]);
 
         if (!$user || !password_verify($password, $user['password'])) {
             $error = 'Email atau password salah.';
         } else {
             $aktif = true;
             if ($user['role'] === 'penghuni') {
-                $cek = $pdo->prepare('SELECT COUNT(*) FROM tenants WHERE user_id = ? AND is_active = 1');
-                $cek->execute([$user['id']]);
-                $aktif = $cek->fetchColumn() > 0;
+                $aktif = $db->countWhere('tenants', ['user_id' => $user['id'], 'is_active' => 1]) > 0;
             }
 
             if (!$aktif) {

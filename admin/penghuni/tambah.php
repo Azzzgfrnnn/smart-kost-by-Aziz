@@ -2,9 +2,9 @@
 require_once __DIR__ . '/../../includes/auth.php';
 require_role('admin');
 
-$rooms = $pdo->query(
+$rooms = $db->sql(
     "SELECT id, room_number, type, price FROM rooms WHERE status = 'kosong' ORDER BY room_number"
-)->fetchAll();
+);
 
 $errors = [];
 $name = $phone = $email = '';
@@ -39,52 +39,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Tanggal masuk tidak valid.';
     }
 
-    if (!$errors) {
-        $cek = $pdo->prepare('SELECT id FROM users WHERE email = ?');
-        $cek->execute([$email]);
-        if ($cek->fetch()) {
-            $errors[] = 'Email sudah terdaftar.';
-        }
+    if (!$errors && $db->countWhere('users', ['email' => $email]) > 0) {
+        $errors[] = 'Email sudah terdaftar.';
     }
 
     if (!$errors) {
         try {
-            $pdo->beginTransaction();
+            $db->begin();
 
             // Kunci baris kamar supaya tidak dobel diambil
-            $cek = $pdo->prepare('SELECT status, price FROM rooms WHERE id = ? FOR UPDATE');
-            $cek->execute([$room_id]);
-            $room = $cek->fetch();
+            $rows = $db->sql('SELECT status, price FROM rooms WHERE id = ? FOR UPDATE', [$room_id]);
+            $room = $rows[0] ?? null;
             if (!$room || $room['status'] !== 'kosong') {
                 throw new Exception('Kamar sudah tidak tersedia.');
             }
 
-            $pdo->prepare('INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)')
-                ->execute([$name, $email, password_hash($password, PASSWORD_DEFAULT), 'penghuni']);
-            $user_id = $pdo->lastInsertId();
+            if (!$db->insert('users', [
+                'name'     => $name,
+                'email'    => $email,
+                'password' => password_hash($password, PASSWORD_DEFAULT),
+                'role'     => 'penghuni',
+            ])) {
+                throw new Exception('Gagal membuat akun penghuni.');
+            }
+            $user_id = $db->lastId();
 
-            $pdo->prepare('INSERT INTO tenants (user_id, room_id, name, phone, entry_date) VALUES (?, ?, ?, ?, ?)')
-                ->execute([$user_id, $room_id, $name, $phone, $entry_date]);
-            $tenant_id = $pdo->lastInsertId();
+            if (!$db->insert('tenants', [
+                'user_id'    => $user_id,
+                'room_id'    => $room_id,
+                'name'       => $name,
+                'phone'      => $phone,
+                'entry_date' => $entry_date,
+            ])) {
+                throw new Exception('Gagal menyimpan data penghuni.');
+            }
+            $tenant_id = $db->lastId();
 
-            $pdo->prepare("UPDATE rooms SET status = 'terisi' WHERE id = ?")->execute([$room_id]);
+            if (!$db->save('rooms', ['status' => 'terisi'], ['id' => $room_id])) {
+                throw new Exception('Gagal memperbarui status kamar.');
+            }
 
             // Tagihan bulan pertama (jatuh tempo 7 hari setelah tanggal masuk)
-            $pdo->prepare('INSERT INTO payments (tenant_id, period, amount, due_date) VALUES (?, ?, ?, ?)')
-                ->execute([
-                    $tenant_id,
-                    date('Y-m', strtotime($entry_date)),
-                    $room['price'],
-                    date('Y-m-d', strtotime($entry_date . ' +7 days')),
-                ]);
+            if (!$db->insert('payments', [
+                'tenant_id' => $tenant_id,
+                'period'    => date('Y-m', strtotime($entry_date)),
+                'amount'    => $room['price'],
+                'due_date'  => date('Y-m-d', strtotime($entry_date . ' +7 days')),
+            ])) {
+                throw new Exception('Gagal membuat tagihan bulan pertama.');
+            }
 
-            $pdo->commit();
+            $db->commit();
             flash_set('success', 'Penghuni ' . $name . ' berhasil ditambahkan, tagihan bulan pertama sudah dibuat.');
             header('Location: index.php');
             exit;
         } catch (Throwable $ex) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+            if ($db->inTransaction()) {
+                $db->rollBack();
             }
             $errors[] = ($ex instanceof PDOException) ? 'Terjadi kesalahan database.' : $ex->getMessage();
         }

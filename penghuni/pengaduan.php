@@ -2,14 +2,14 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_role('penghuni');
 
-$stmt = $pdo->prepare(
+$rows = $db->sql(
     'SELECT t.id, r.room_number
      FROM tenants t
      JOIN rooms r ON r.id = t.room_id
-     WHERE t.user_id = ? AND t.is_active = 1'
+     WHERE t.user_id = ? AND t.is_active = 1',
+    [$_SESSION['user_id']]
 );
-$stmt->execute([$_SESSION['user_id']]);
-$tenant = $stmt->fetch();
+$tenant = $rows[0] ?? null;
 
 if (!$tenant) {
     header('Location: ' . BASE_URL . '/auth/logout.php');
@@ -32,17 +32,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        $pdo->prepare('INSERT INTO complaints (tenant_id, title, description) VALUES (?, ?, ?)')
-            ->execute([$tenant['id'], $title, $description]);
-        flash_set('success', 'Pengaduan berhasil dikirim.');
-        header('Location: pengaduan.php');
-        exit;
+                $ok = $db->insert('complaints', [
+            'tenant_id'   => $tenant['id'],
+            'title'       => $title,
+            'description' => $description,
+        ]);
+        if ($ok) {
+            flash_set('success', 'Pengaduan berhasil dikirim.');
+            header('Location: pengaduan.php');
+            exit;
+        }
+        $errors[] = 'Gagal mengirim pengaduan.';
     }
 }
 
-$list = $pdo->prepare('SELECT * FROM complaints WHERE tenant_id = ? ORDER BY created_at DESC');
-$list->execute([$tenant['id']]);
-$complaints = $list->fetchAll();
+$complaints = $db->sql('SELECT * FROM complaints WHERE tenant_id = ? ORDER BY created_at DESC', [$tenant['id']]);
 
 $judul = 'Pengaduan Saya';
 include __DIR__ . '/../includes/header.php';

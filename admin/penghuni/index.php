@@ -2,13 +2,13 @@
 require_once __DIR__ . '/../../includes/auth.php';
 require_role('admin');
 
-$tenants = $pdo->query(
+$tenants = $db->sql(
     'SELECT t.*, r.room_number, u.email
      FROM tenants t
      JOIN rooms r ON r.id = t.room_id
      LEFT JOIN users u ON u.id = t.user_id
      ORDER BY t.is_active DESC, t.name'
-)->fetchAll();
+);
 
 $judul = 'Data Penghuni';
 include __DIR__ . '/../../includes/header.php';

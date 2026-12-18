@@ -4,15 +4,15 @@ require_role('admin');
 
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
-$stmt = $pdo->prepare(
+$rows = $db->sql(
     'SELECT t.*, r.room_number, u.email
      FROM tenants t
      JOIN rooms r ON r.id = t.room_id
      LEFT JOIN users u ON u.id = t.user_id
-     WHERE t.id = ?'
+     WHERE t.id = ?',
+    [$id]
 );
-$stmt->execute([$id]);
-$tenant = $stmt->fetch();
+$tenant = $rows[0] ?? null;
 
 if (!$tenant) {
     flash_set('danger', 'Data penghuni tidak ditemukan.');
@@ -43,22 +43,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         try {
-            $pdo->beginTransaction();
-            $pdo->prepare('UPDATE tenants SET name = ?, phone = ?, entry_date = ? WHERE id = ?')
-                ->execute([$name, $phone, $entry_date, $id]);
-            if ($tenant['user_id']) {
-                $pdo->prepare('UPDATE users SET name = ? WHERE id = ?')
-                    ->execute([$name, $tenant['user_id']]);
+            $db->begin();
+
+            if (!$db->save('tenants', [
+                'name'       => $name,
+                'phone'      => $phone,
+                'entry_date' => $entry_date,
+            ], ['id' => $id])) {
+                throw new Exception('Gagal memperbarui data penghuni.');
             }
-            $pdo->commit();
+            if ($tenant['user_id']) {
+                $db->save('users', ['name' => $name], ['id' => $tenant['user_id']]);
+            }
+
+            $db->commit();
             flash_set('success', 'Data penghuni berhasil diperbarui.');
             header('Location: index.php');
             exit;
         } catch (Throwable $ex) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+            if ($db->inTransaction()) {
+                $db->rollBack();
             }
-            $errors[] = 'Terjadi kesalahan database.';
+            $errors[] = ($ex instanceof PDOException) ? 'Terjadi kesalahan database.' : $ex->getMessage();
         }
     }
 }

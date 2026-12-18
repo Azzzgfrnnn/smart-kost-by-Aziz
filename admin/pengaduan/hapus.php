@@ -9,10 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $id = (int)($_POST['id'] ?? 0);
 
-$stmt = $pdo->prepare("DELETE FROM complaints WHERE id = ? AND status = 'selesai'");
-$stmt->execute([$id]);
-
-if ($stmt->rowCount()) {
+if ($db->del('complaints', ['id' => $id, 'status' => 'selesai'])) {
     flash_set('success', 'Pengaduan berhasil dihapus.');
 } else {
     flash_set('danger', 'Hanya pengaduan berstatus Selesai yang bisa dihapus.');

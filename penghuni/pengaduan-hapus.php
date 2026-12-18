@@ -9,15 +9,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $id = (int)($_POST['id'] ?? 0);
 
-// Hanya pengaduan milik sendiri yang masih berstatus 'baru'
-$stmt = $pdo->prepare(
+$terhapus = $db->sql(
     "DELETE c FROM complaints c
      JOIN tenants t ON t.id = c.tenant_id
-     WHERE c.id = ? AND t.user_id = ? AND c.status = 'baru'"
+     WHERE c.id = ? AND t.user_id = ? AND c.status = 'baru'",
+    [$id, $_SESSION['user_id']]
 );
-$stmt->execute([$id, $_SESSION['user_id']]);
 
-if ($stmt->rowCount()) {
+if ($terhapus) {
     flash_set('success', 'Pengaduan dibatalkan.');
 } else {
     flash_set('danger', 'Pengaduan tidak bisa dibatalkan (sudah diproses atau tidak ditemukan).');

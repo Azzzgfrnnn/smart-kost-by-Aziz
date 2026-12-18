@@ -4,9 +4,7 @@ require_role('admin');
 
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
-$stmt = $pdo->prepare('SELECT * FROM rooms WHERE id = ?');
-$stmt->execute([$id]);
-$room = $stmt->fetch();
+$room = $db->get('rooms', ['id' => $id]);
 
 if (!$room) {
     flash_set('danger', 'Data kamar tidak ditemukan.');
@@ -34,20 +32,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Harga harus berupa angka lebih dari 0.';
     }
 
-    if (!$errors) {
-        $cek = $pdo->prepare('SELECT id FROM rooms WHERE room_number = ? AND id <> ?');
-        $cek->execute([$room_number, $id]);
-        if ($cek->fetch()) {
-            $errors[] = 'Nomor kamar sudah dipakai kamar lain.';
-        }
+    if (!$errors && $db->sql('SELECT id FROM rooms WHERE room_number = ? AND id <> ?', [$room_number, $id])) {
+        $errors[] = 'Nomor kamar sudah dipakai kamar lain.';
     }
 
     if (!$errors) {
-        $upd = $pdo->prepare('UPDATE rooms SET room_number = ?, type = ?, price = ? WHERE id = ?');
-        $upd->execute([$room_number, $type, $price, $id]);
-        flash_set('success', 'Data kamar berhasil diperbarui.');
-        header('Location: index.php');
-        exit;
+        $ok = $db->save('rooms', [
+            'room_number' => $room_number,
+            'type'        => $type,
+            'price'       => $price,
+        ], ['id' => $id]);
+        if ($ok) {
+            flash_set('success', 'Data kamar berhasil diperbarui.');
+            header('Location: index.php');
+            exit;
+        }
+        $errors[] = 'Gagal memperbarui data kamar.';
     }
 }
 

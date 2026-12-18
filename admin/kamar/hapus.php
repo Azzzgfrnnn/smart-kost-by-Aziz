@@ -7,19 +7,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$id = (int)($_POST['id'] ?? 0);
+$id   = (int)($_POST['id'] ?? 0);
+$room = $db->get('rooms', ['id' => $id]);
 
-try {
-    $stmt = $pdo->prepare("DELETE FROM rooms WHERE id = ? AND status = 'kosong'");
-    $stmt->execute([$id]);
-
-    if ($stmt->rowCount()) {
+if ($room && $room['status'] === 'kosong') {
+    try {
+        $db->del('rooms', ['id' => $id]);
         flash_set('success', 'Kamar berhasil dihapus.');
-    } else {
-        flash_set('danger', 'Kamar tidak bisa dihapus karena sedang terisi atau tidak ditemukan.');
+    } catch (PDOException $e) {
+        flash_set('danger', 'Kamar tidak bisa dihapus karena masih punya riwayat penghuni.');
     }
-} catch (PDOException $e) {
-    flash_set('danger', 'Kamar tidak bisa dihapus karena masih punya riwayat penghuni.');
+} else {
+    flash_set('danger', 'Kamar tidak bisa dihapus karena sedang terisi atau tidak ditemukan.');
 }
 
 header('Location: index.php');

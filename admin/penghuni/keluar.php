@@ -10,25 +10,26 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $id = (int)($_POST['id'] ?? 0);
 
 try {
-    $pdo->beginTransaction();
+    $db->begin();
 
-    $stmt = $pdo->prepare('SELECT room_id, name FROM tenants WHERE id = ? AND is_active = 1 FOR UPDATE');
-    $stmt->execute([$id]);
-    $t = $stmt->fetch();
+    $rows = $db->sql('SELECT room_id, name FROM tenants WHERE id = ? AND is_active = 1 FOR UPDATE', [$id]);
+    $t = $rows[0] ?? null;
     if (!$t) {
         throw new Exception('Penghuni tidak ditemukan atau sudah keluar.');
     }
 
-    $pdo->prepare('UPDATE tenants SET is_active = 0, exit_date = ? WHERE id = ?')
-        ->execute([date('Y-m-d'), $id]);
-    $pdo->prepare("UPDATE rooms SET status = 'kosong' WHERE id = ?")
-        ->execute([$t['room_id']]);
+    if (!$db->save('tenants', ['is_active' => 0, 'exit_date' => date('Y-m-d')], ['id' => $id])) {
+        throw new Exception('Gagal memperbarui data penghuni.');
+    }
+    if (!$db->save('rooms', ['status' => 'kosong'], ['id' => $t['room_id']])) {
+        throw new Exception('Gagal memperbarui status kamar.');
+    }
 
-    $pdo->commit();
+    $db->commit();
     flash_set('success', $t['name'] . ' ditandai keluar. Kamar kembali kosong.');
 } catch (Throwable $ex) {
-    if ($pdo->inTransaction()) {
-        $pdo->rollBack();
+    if ($db->inTransaction()) {
+        $db->rollBack();
     }
     flash_set('danger', ($ex instanceof PDOException) ? 'Terjadi kesalahan database.' : $ex->getMessage());
 }

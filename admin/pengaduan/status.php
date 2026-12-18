@@ -13,8 +13,7 @@ $status = $_POST['status'] ?? '';
 if (!in_array($status, ['baru', 'proses', 'selesai'], true)) {
     flash_set('danger', 'Status tidak valid.');
 } else {
-    $stmt = $pdo->prepare('UPDATE complaints SET status = ? WHERE id = ?');
-    $stmt->execute([$status, $id]);
+    $db->save('complaints', ['status' => $status], ['id' => $id]);
     flash_set('success', 'Status pengaduan diperbarui menjadi ' . ucfirst($status) . '.');
 }
 

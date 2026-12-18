@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../../includes/auth.php';
 require_role('admin');
 
-$rooms = $pdo->query('SELECT * FROM rooms ORDER BY room_number')->fetchAll();
+$rooms = $db->sql('SELECT * FROM rooms ORDER BY room_number');
 
 $judul = 'Data Kamar';
 include __DIR__ . '/../../includes/header.php';

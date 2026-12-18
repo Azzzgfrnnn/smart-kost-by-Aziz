@@ -2,37 +2,36 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_role('admin');
 
-update_status_nunggak($pdo);
+update_status_nunggak($db);
 
 // Kamar
-$kamar = $pdo->query(
+$kamar = $db->sql(
     "SELECT COUNT(*) AS total,
             COALESCE(SUM(status = 'kosong'), 0) AS kosong,
             COALESCE(SUM(status = 'terisi'), 0) AS terisi
      FROM rooms"
-)->fetch();
+)[0];
 
-// Pemasukan bulan ini (yang sudah lunas dan dibayar di bulan ini)
-$stmt = $pdo->prepare(
-    "SELECT COALESCE(SUM(amount), 0) FROM payment_installments
-     WHERE paid_date >= ? AND paid_date <= ?"
-);
-$stmt->execute([date('Y-m-01'), date('Y-m-t')]);
-$pemasukan = $stmt->fetchColumn();
+// Pemasukan bulan ini (semua uang yang masuk bulan ini, termasuk cicilan)
+$pemasukan = $db->sql(
+    'SELECT COALESCE(SUM(amount), 0) AS total FROM payment_installments
+     WHERE paid_date >= ? AND paid_date <= ?',
+    [date('Y-m-01'), date('Y-m-t')]
+)[0]['total'];
 
 // Penghuni aktif dan pengaduan baru
-$penghuni_aktif = $pdo->query('SELECT COUNT(*) FROM tenants WHERE is_active = 1')->fetchColumn();
-$pengaduan_baru = $pdo->query("SELECT COUNT(*) FROM complaints WHERE status = 'baru'")->fetchColumn();
+$penghuni_aktif = $db->countWhere('tenants', ['is_active' => 1]);
+$pengaduan_baru = $db->countWhere('complaints', ['status' => 'baru']);
 
 // Daftar penunggak
-$penunggak = $pdo->query(
+$penunggak = $db->sql(
     "SELECT p.*, " . SQL_TERBAYAR . " AS terbayar, t.name, t.phone, t.is_active, r.room_number
      FROM payments p
      JOIN tenants t ON t.id = p.tenant_id
      JOIN rooms r ON r.id = t.room_id
      WHERE p.status = 'nunggak'
      ORDER BY p.due_date"
-)->fetchAll();
+);
 
 $total_tunggakan = 0;
 foreach ($penunggak as $p) {

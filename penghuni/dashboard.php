@@ -2,16 +2,15 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_role('penghuni');
 
-update_status_nunggak($pdo);
+update_status_nunggak($db);
 
-$stmt = $pdo->prepare(
+$tunggakan = $db->sql(
     "SELECT COUNT(*) AS jml, COALESCE(SUM(p.amount - " . SQL_TERBAYAR . "), 0) AS total
      FROM payments p
      JOIN tenants t ON t.id = p.tenant_id
-     WHERE t.user_id = ? AND p.status = 'nunggak'"
-);
-$stmt->execute([$_SESSION['user_id']]);
-$tunggakan = $stmt->fetch();
+     WHERE t.user_id = ? AND p.status = 'nunggak'",
+    [$_SESSION['user_id']]
+)[0];
 
 $judul = 'Dashboard Penghuni';
 include __DIR__ . '/../includes/header.php';

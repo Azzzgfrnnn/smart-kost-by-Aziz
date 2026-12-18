@@ -141,4 +141,3 @@ class Database
 }
 
 $db  = new Database();
-$pdo = $db->getPdo(); // sementara: supaya file yang belum dimigrasi tetap jalan

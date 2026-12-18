@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../../includes/auth.php';
 require_role('admin');
 
-update_status_nunggak($pdo);
+update_status_nunggak($db);
 
 $period = $_GET['period'] ?? '';
 if ($period !== '' && !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $period)) {
@@ -26,9 +26,7 @@ if (in_array($status, ['belum', 'lunas', 'nunggak'], true)) {
 }
 $sql .= ' ORDER BY p.period DESC, t.name';
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$payments = $stmt->fetchAll();
+$payments = $db->sql($sql, $params);
 
 $total_terima = 0;
 $total_sisa = 0;

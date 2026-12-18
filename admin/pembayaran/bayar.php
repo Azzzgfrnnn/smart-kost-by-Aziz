@@ -4,15 +4,15 @@ require_role('admin');
 
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 
-$stmt = $pdo->prepare(
+$rows = $db->sql(
     'SELECT p.*, ' . SQL_TERBAYAR . ' AS terbayar, t.name, r.room_number
      FROM payments p
      JOIN tenants t ON t.id = p.tenant_id
      JOIN rooms r ON r.id = t.room_id
-     WHERE p.id = ?'
+     WHERE p.id = ?',
+    [$id]
 );
-$stmt->execute([$id]);
-$pay = $stmt->fetch();
+$pay = $rows[0] ?? null;
 
 if (!$pay || $pay['status'] === 'lunas') {
     flash_set('danger', 'Tagihan tidak ditemukan atau sudah lunas.');
@@ -46,47 +46,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         try {
-            $pdo->beginTransaction();
+            $db->begin();
 
             // Kunci tagihan supaya tidak bentrok kalau dicatat bersamaan
-            $k = $pdo->prepare('SELECT amount, status FROM payments WHERE id = ? FOR UPDATE');
-            $k->execute([$id]);
-            $row = $k->fetch();
+            $rows = $db->sql('SELECT amount, status FROM payments WHERE id = ? FOR UPDATE', [$id]);
+            $row  = $rows[0] ?? null;
             if (!$row || $row['status'] === 'lunas') {
                 throw new Exception('Tagihan sudah lunas atau tidak ditemukan.');
             }
 
-            $s = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM payment_installments WHERE payment_id = ?');
-            $s->execute([$id]);
-            $sisa_now = round($row['amount'] - $s->fetchColumn(), 2);
+            $total    = $db->sql(
+                'SELECT COALESCE(SUM(amount), 0) AS total FROM payment_installments WHERE payment_id = ?',
+                [$id]
+            )[0]['total'];
+            $sisa_now = round($row['amount'] - $total, 2);
             $bayar    = round((float)$jumlah, 2);
 
             if ($bayar > $sisa_now) {
                 throw new Exception('Jumlah melebihi sisa tagihan (' . rupiah($sisa_now) . ').');
             }
 
-            $pdo->prepare('INSERT INTO payment_installments (payment_id, amount, paid_date, note) VALUES (?, ?, ?, ?)')
-                ->execute([$id, $jumlah, $tanggal, $note !== '' ? $note : null]);
+            if (!$db->insert('payment_installments', [
+                'payment_id' => $id,
+                'amount'     => $jumlah,
+                'paid_date'  => $tanggal,
+                'note'       => $note !== '' ? $note : null,
+            ])) {
+                throw new Exception('Gagal menyimpan pembayaran.');
+            }
 
             if ($bayar >= $sisa_now) {
-                $pdo->prepare(
-                    "UPDATE payments
-                     SET status = 'lunas',
-                         paid_date = (SELECT MAX(paid_date) FROM payment_installments WHERE payment_id = ?)
-                     WHERE id = ?"
-                )->execute([$id, $id]);
+                $tgl_lunas = $db->sql(
+                    'SELECT MAX(paid_date) AS tgl FROM payment_installments WHERE payment_id = ?',
+                    [$id]
+                )[0]['tgl'];
+                $db->save('payments', ['status' => 'lunas', 'paid_date' => $tgl_lunas], ['id' => $id]);
                 $pesan = 'Pembayaran dicatat. Tagihan sudah LUNAS.';
             } else {
                 $pesan = 'Cicilan ' . rupiah($bayar) . ' dicatat. Sisa tagihan ' . rupiah($sisa_now - $bayar) . '.';
             }
 
-            $pdo->commit();
+            $db->commit();
             flash_set('success', $pesan);
             header('Location: index.php');
             exit;
         } catch (Throwable $ex) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+            if ($db->inTransaction()) {
+                $db->rollBack();
             }
             $errors[] = ($ex instanceof PDOException) ? 'Terjadi kesalahan database.' : $ex->getMessage();
         }

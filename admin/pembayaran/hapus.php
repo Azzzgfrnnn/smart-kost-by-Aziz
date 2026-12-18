@@ -7,16 +7,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$id = (int)($_POST['id'] ?? 0);
+$id  = (int)($_POST['id'] ?? 0);
+$pay = $db->get('payments', ['id' => $id]);
 
-$stmt = $pdo->prepare(
-    "DELETE FROM payments
-     WHERE id = ? AND status <> 'lunas'
-       AND NOT EXISTS (SELECT 1 FROM payment_installments i WHERE i.payment_id = payments.id)"
-);
-$stmt->execute([$id]);
-
-if ($stmt->rowCount()) {
+// Tagihan lunas atau yang sudah ada pembayaran masuk tidak boleh dihapus
+if ($pay && $pay['status'] !== 'lunas' && $db->countWhere('payment_installments', ['payment_id' => $id]) === 0) {
+    $db->del('payments', ['id' => $id]);
     flash_set('success', 'Tagihan berhasil dihapus.');
 } else {
     flash_set('danger', 'Tagihan tidak bisa dihapus (sudah lunas, sudah ada pembayaran masuk, atau tidak ditemukan).');

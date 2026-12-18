@@ -3,7 +3,7 @@
 Sistem informasi manajemen kost berbasis web (PHP Native + MySQL).
 Tugas UAS Pemrograman Web.
 
-**Demo:** [kostpintar.ifree.page]
+**Demo:** kostpintar.ifree.page
 
 ## Fitur
 **Admin**
